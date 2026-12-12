@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: parking
+    volumes:
+      - pgdata:/var/lib/postgresql
+    networks:
+      - parking-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d parking"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    image: parking-backend:latest
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@db:5432/parking
+      SECRET_KEY: ${SECRET_KEY}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - parking-net
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    image: parking-frontend:latest
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    networks:
+      - parking-net
+
+volumes:
+  pgdata:
+
+networks:
+  parking-net:
